@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Login')}"></head>
+<body>
+<div class="login card">
+    <h1>Pharma<span style="color:#0aa5a0">Track</span></h1>
+    <p class="muted">Smart Inventory &amp; Medicine Expiry Management</p>
+    <div class="msg err" th:if="${param.error}">Invalid username or password.</div>
+    <div class="msg ok" th:if="${param.logout}">You have been logged out.</div>
+    <form th:action="@{/login}" method="post">
+        <input name="username" placeholder="Username" autofocus required>
+        <input name="password" type="password" placeholder="Password" required>
+        <button class="btn" style="width:100%" type="submit">Sign in</button>
+    </form>
+    <p class="muted">Demo: <code>admin / admin123</code> &nbsp;or&nbsp; <code>cashier / cashier123</code></p>
+</div>
+</body>
+</html>

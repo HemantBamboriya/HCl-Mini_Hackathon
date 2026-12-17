@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Invoice')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav('sell')}"></div>
+<div class="invoice">
+    <h1>Pharma<span style="color:#0aa5a0">Track</span> &ndash; Invoice</h1>
+    <p>
+        <b>Bill no:</b> <span th:text="${sale.billNumber}"></span><br>
+        <b>Date:</b> <span th:text="${#temporals.format(sale.saleTime, 'dd MMM yyyy HH:mm')}"></span><br>
+        <b>Customer:</b> <span th:text="${sale.customerName}"></span><br>
+        <b>Served by:</b> <span th:text="${sale.soldBy}"></span>
+    </p>
+    <table>
+        <thead><tr><th>Medicine</th><th>Batch</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
+        <tbody>
+        <tr th:each="l : ${sale.items}">
+            <td th:text="${l.medicineName}"></td>
+            <td th:text="${l.batchNumber}"></td>
+            <td class="num" th:text="${l.quantity}"></td>
+            <td class="num" th:text="${#numbers.formatDecimal(l.unitPrice, 1, 2)}"></td>
+            <td class="num" th:text="${#numbers.formatDecimal(l.lineTotal, 1, 2)}"></td>
+        </tr>
+        </tbody>
+        <tfoot><tr><td colspan="4" class="num"><b>Grand total (INR)</b></td>
+            <td class="num"><b th:text="${#numbers.formatDecimal(sale.totalAmount, 1, 2)}"></b></td></tr></tfoot>
+    </table>
+    <p class="muted">Thank you. Please check the expiry date before use.</p>
+    <p class="noprint"><button class="btn" onclick="window.print()">Print</button>
+        <a class="btn ghost" th:href="@{/sell}" style="text-decoration:none">New sale</a></p>
+</div>
+</body>
+</html>

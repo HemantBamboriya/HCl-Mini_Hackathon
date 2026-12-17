@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Audit Log')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav('audit')}"></div>
+<main>
+    <h1>Audit Log</h1>
+    <div class="card"><table><thead><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script th:src="@{/js/audit.js}"></script>
+</body>
+</html>

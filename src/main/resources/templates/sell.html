@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('New Sale')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav('sell')}"></div>
+<main>
+    <h1>New Sale</h1>
+    <div id="msg" class="msg"></div>
+    <div class="card">
+        <div class="row">
+            <select id="medicine" style="min-width:300px"></select>
+            <select id="batch" title="Batch"><option value="">Auto (FEFO)</option></select>
+            <input id="qty" type="number" min="1" value="1" style="width:90px">
+            <button class="btn teal" id="addItem">Add to bill</button>
+        </div>
+        <p class="muted">Leave batch on <b>Auto (FEFO)</b> to sell the earliest-expiring stock first. Picking an expired batch will be rejected.</p>
+    </div>
+    <div class="card">
+        <table>
+            <thead><tr><th>Medicine</th><th>Batch</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody id="cart"></tbody>
+            <tfoot><tr><td colspan="4" class="num"><b>Grand total</b></td><td class="num"><b id="grand">0.00</b></td><td></td></tr></tfoot>
+        </table>
+        <div class="row" style="margin-top:12px">
+            <input id="customer" placeholder="Customer name (optional)">
+            <button class="btn" id="checkout">Complete sale</button>
+        </div>
+    </div>
+</main>
+<script th:src="@{/js/sell.js}"></script>
+</body>
+</html>
