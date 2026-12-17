@@ -16,6 +16,11 @@ function filteredAlerts() {
     const textMatches = !query || alert.medicineName.toLowerCase().includes(query)
       || (alert.batchNumber && alert.batchNumber.toLowerCase().includes(query));
     return typeMatches && textMatches;
+  }).sort(function (a, b) {
+    const priority = (a.priority === 'CRITICAL' ? 0 : 1) - (b.priority === 'CRITICAL' ? 0 : 1);
+    if (priority !== 0) return priority;
+    const rank = { OUT_OF_STOCK: 0, EXPIRED: 1, LOW_STOCK: 2, EXPIRING_SOON: 3 };
+    return (rank[a.alertType] || 0) - (rank[b.alertType] || 0);
   });
 }
 

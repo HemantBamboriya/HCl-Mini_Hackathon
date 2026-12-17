@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
-    <title th:text="${title} + ' | PharmaTrack'">PharmaTrack</title>
+    <meta name="theme-color" content="#507F91">
+    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}">
+    <title th:text="${title} + ' | MEDSYNC'">MEDSYNC</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <script th:src="@{/js/app.js}"></script>
 </head>
 <body>
 <nav class="nav" th:fragment="nav(active)">
-    <div class="brand">Pharma<span>Track</span></div>
+    <a class="brand" th:href="@{/}" aria-label="MEDSYNC dashboard"><img th:src="@{/images/medsync-logo-horizontal.png}" alt="MEDSYNC — Smarter Inventory. Better Care."></a>
     <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
     <a th:href="@{/medicines}" th:classappend="${active == 'medicines'} ? 'active'">Medicines</a>
     <a th:href="@{/sell}" th:classappend="${active == 'sell'} ? 'active'">New Sale</a>

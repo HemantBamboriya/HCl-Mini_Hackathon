@@ -2,18 +2,44 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Register your store')}"></head>
 <body>
-<main class="login card">
-    <h1>Register your medical store</h1>
-    <p class="muted">Create an account to start a private PharmaTrack workspace for your store.</p>
-    <div id="register-message" class="msg" hidden></div>
-    <form id="register-form">
-        <input name="shopName" placeholder="Medical store name" maxlength="120" required>
-        <input name="email" type="email" placeholder="Email address" maxlength="254" required>
-        <input name="password" type="password" placeholder="Password (at least 8 characters)" minlength="8" maxlength="72" autocomplete="new-password" required>
-        <button class="btn" style="width:100%" type="submit">Create store account</button>
-    </form>
-    <p class="muted" style="margin-top:14px">Already registered? <a th:href="@{/login}">Sign in</a></p>
-</main>
+<div class="login-page">
+    <section class="login-brand-panel" aria-label="MEDSYNC">
+        <img th:src="@{/images/medsync-logo.png}" alt="MEDSYNC — Smarter Inventory. Better Care.">
+        <p>Bring your store inventory, batches and daily sales together in one simple workspace.</p>
+    </section>
+    <section class="login-form-panel">
+        <main class="login">
+            <img class="brand-small" th:src="@{/images/medsync-mark.png}" alt="">
+            <h1>Register your store</h1>
+            <p class="muted">Create your private MEDSYNC workspace.</p>
+            <div id="register-message" class="msg" role="alert" hidden></div>
+            <form id="register-form">
+                <label class="form-field">Medical store name
+                    <input name="shopName" placeholder="Your store name" maxlength="120" autocomplete="organization" required>
+                </label>
+                <label class="form-field">Email address
+                    <input name="email" type="email" placeholder="you@medicalstore.com" maxlength="254" autocomplete="email" required>
+                </label>
+                <label class="form-field">Password
+                    <span class="password-wrap"><input id="register-password" name="password" type="password" placeholder="At least 8 characters" minlength="8" maxlength="72" autocomplete="new-password" required><button class="toggle-password" type="button" data-toggle-password="register-password">Show</button></span>
+                </label>
+                <label class="form-field">Confirm password
+                    <span class="password-wrap"><input id="confirm-password" name="confirmPassword" type="password" placeholder="Enter password again" minlength="8" maxlength="72" autocomplete="new-password" required><button class="toggle-password" type="button" data-toggle-password="confirm-password">Show</button></span>
+                </label>
+                <button class="btn login-submit" type="submit">Create store account</button>
+            </form>
+            <p class="form-link muted">Already registered? <a th:href="@{/login}">Sign in</a></p>
+        </main>
+    </section>
+</div>
 <script th:src="@{/js/register.js}" defer></script>
+<script>
+document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    var input = document.getElementById(button.dataset.togglePassword);
+    var show = input.type === 'password'; input.type = show ? 'text' : 'password'; button.textContent = show ? 'Hide' : 'Show';
+  });
+});
+</script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('sell')}"></div>
 <main>
-    <h1>New Sale</h1>
+    <div class="page-head"><div><h1>New sale</h1><p class="muted">Build a bill and complete checkout for your customer.</p></div></div>
     <div id="msg" class="msg"></div>
     <div class="card">
         <div class="row">
@@ -13,7 +13,7 @@
             <input id="qty" type="number" min="1" value="1" style="width:90px">
             <button class="btn teal" id="addItem">Add to bill</button>
         </div>
-        <p class="muted">Leave batch on <b>Auto (FEFO)</b> to sell the earliest-expiring stock first. Picking an expired batch will be rejected.</p>
+        <p class="muted">Leave batch on <b>Auto (FEFO)</b> to sell the earliest-expiring stock first. Expired batches cannot be sold.</p>
     </div>
     <div class="card">
         <table>

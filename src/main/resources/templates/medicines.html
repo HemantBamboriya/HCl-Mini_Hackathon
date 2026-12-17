@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('medicines')}"></div>
 <main>
-    <h1>Medicines &amp; Stock</h1>
+    <div class="page-head"><div><h1>Medicines &amp; stock</h1><p class="muted">Manage your catalogue, batches and available stock.</p></div></div>
     <div id="msg" class="msg"></div>
 
     <div class="card" sec:authorize="hasRole('ADMIN')">
@@ -38,7 +38,7 @@
 
     <div class="card">
         <div class="row">
-            <input id="search" placeholder="Search name, composition or barcode">
+            <input id="search" type="search" placeholder="Search name, composition or barcode" aria-label="Search medicines">
             <select id="category"><option value="">All categories</option></select>
             <button class="btn ghost" id="clear">Clear</button>
         </div>

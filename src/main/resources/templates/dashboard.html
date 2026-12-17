@@ -4,15 +4,15 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('dashboard')}"></div>
 <main>
-    <h1>Dashboard</h1>
+    <div class="page-head"><div><h1>Store overview</h1><p class="muted">A live snapshot of your inventory and daily business.</p></div></div>
     <div class="grid g4" id="stats"></div>
     <div class="grid g2">
-        <div class="card"><h2>Revenue, last 7 days</h2><canvas id="trend" height="160"></canvas><div id="trendFallback" class="muted"></div></div>
-        <div class="card"><h2>Reorder suggestions</h2><div id="reorder"></div></div>
+        <div class="card"><h2>Sales performance</h2><p class="muted">Revenue over the last seven days</p><canvas id="trend" height="160"></canvas><div id="trendFallback" class="muted"></div></div>
+        <div class="card"><h2>Reorder suggestions</h2><p class="muted">Stock approaching or below its reorder level</p><div id="reorder"></div></div>
     </div>
     <div class="grid g2">
-        <div class="card"><h2>Expiring within 30 days</h2><div id="expiring"></div></div>
-        <div class="card"><h2>Already expired (blocked from sale)</h2><div id="expired"></div></div>
+        <div class="card"><h2>Expiring soon</h2><p class="muted">Batches expiring in the next 30 days</p><div id="expiring"></div></div>
+        <div class="card"><h2>Expired stock</h2><p class="muted">Expired batches are blocked from sale</p><div id="expired"></div></div>
     </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>

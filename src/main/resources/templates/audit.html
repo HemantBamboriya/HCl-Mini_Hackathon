@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('audit')}"></div>
 <main>
-    <h1>Audit Log</h1>
+    <div class="page-head"><div><h1>Audit log</h1><p class="muted">Recent inventory and sales activity in this store.</p></div></div>
     <div class="card"><table><thead><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="muted">Loading activity…</td></tr></tbody></table></div>
 </main>
 <script th:src="@{/js/audit.js}"></script>

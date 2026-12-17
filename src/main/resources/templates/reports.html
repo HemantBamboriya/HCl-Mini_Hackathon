@@ -4,12 +4,12 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('reports')}"></div>
 <main>
-    <h1>Daily Sales Report</h1>
-    <div class="row"><input type="date" id="date"><button class="btn" id="load">Load</button>
+    <div class="page-head"><div><h1>Sales reports</h1><p class="muted">Review bills and medicine performance for your store.</p></div></div>
+    <div class="row"><label class="muted" for="date">Report date</label><input type="date" id="date"><button class="btn" id="load">Load report</button>
         <button class="btn ghost" onclick="window.print()">Print</button>
         <a class="btn ghost" id="csv" href="#" style="text-decoration:none">Download CSV</a></div>
     <div class="grid g4" id="summary"></div>
-    <div class="card"><h2>Bills</h2><table><thead><tr><th>Bill</th><th>Time</th><th>Customer</th><th>Sold by</th><th class="num">Amount</th><th></th></tr></thead><tbody id="bills"></tbody></table></div>
+    <div class="card"><h2>Sales for the selected date</h2><table><thead><tr><th>Bill</th><th>Time</th><th>Customer</th><th>Sold by</th><th class="num">Amount</th><th></th></tr></thead><tbody id="bills"></tbody></table></div>
     <div class="grid g2">
         <div class="card"><h2>Sold on this day</h2><div id="topDay"></div></div>
         <div class="card"><h2>Top sellers, last 30 days</h2><div id="top30"></div></div>

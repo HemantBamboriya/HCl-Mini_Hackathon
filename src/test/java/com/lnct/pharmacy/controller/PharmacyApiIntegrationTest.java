@@ -64,6 +64,33 @@ class PharmacyApiIntegrationTest {
     }
 
     @Test
+    void localBrandImagesAreAvailableBeforeAndAfterLogin() throws Exception {
+        String[] assets = {
+            "/images/medsync-logo.png",
+            "/images/medsync-logo-horizontal.png",
+            "/images/medsync-mark.png",
+            "/images/favicon.png"
+        };
+        mvc.perform(get("/login")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/images/medsync-logo.png")));
+        mvc.perform(get("/register")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/images/medsync-logo.png")));
+        for (String asset : assets) {
+            MvcResult image = mvc.perform(get(asset)).andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.IMAGE_PNG)).andReturn();
+            org.junit.jupiter.api.Assertions.assertTrue(image.getResponse().getContentAsByteArray().length > 8);
+        }
+
+        String email = "branding-" + UUID.randomUUID() + "@example.com";
+        register("Branding Store", email, "BrandingPass123!");
+        MockHttpSession session = login(email, "BrandingPass123!");
+        for (String asset : assets) {
+            mvc.perform(get(asset).session(session)).andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.IMAGE_PNG));
+        }
+    }
+
+    @Test
     void separateStoresLoginLogoutAndRemainIsolated() throws Exception {
         String suffix=UUID.randomUUID().toString().substring(0,8);
         String email1="one-"+suffix+"@example.com", email2="two-"+suffix+"@example.com";

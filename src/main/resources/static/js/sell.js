@@ -42,6 +42,9 @@ medSel.addEventListener('change', loadBatches);
 
 document.getElementById('checkout').addEventListener('click', async function () {
   if (!cart.length) { showMsg(msg, 'Add at least one item', false); return; }
+  const button = document.getElementById('checkout');
+  button.disabled = true;
+  button.textContent = 'Completing sale…';
   try {
     const sale = await api('/api/sales', { method: 'POST', body: JSON.stringify({
       customerName: document.getElementById('customer').value, items: cart }) });
@@ -50,5 +53,6 @@ document.getElementById('checkout').addEventListener('click', async function () 
       ' &nbsp; <a href="/invoice/' + sale.id + '">Open invoice</a>';
     cart = []; render(); loadMedicines();
   } catch (e) { showMsg(msg, e.message, false); }
+  finally { button.disabled = false; button.textContent = 'Complete sale'; }
 });
 loadMedicines().then(render).catch(function (e) { showMsg(msg, e.message, false); });

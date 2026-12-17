@@ -26,7 +26,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(c -> {})
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/login", "/register", "/api/auth/register", "/css/**", "/js/**").permitAll()
+                .requestMatchers("/login", "/register", "/api/auth/register", "/css/**", "/js/**", "/images/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/medicines/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/medicines/**").hasRole("ADMIN")
                 .requestMatchers("/api/audit-log", "/audit").hasRole("ADMIN")

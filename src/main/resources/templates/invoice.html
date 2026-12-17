@@ -4,13 +4,15 @@
 <body>
 <div th:replace="~{fragments/layout :: nav('sell')}"></div>
 <div class="invoice">
-    <h1>Pharma<span style="color:#0aa5a0">Track</span> &ndash; Invoice</h1>
-    <p>
-        <b>Bill no:</b> <span th:text="${sale.billNumber}"></span><br>
-        <b>Date:</b> <span th:text="${#temporals.format(sale.saleTime, 'dd MMM yyyy HH:mm')}"></span><br>
-        <b>Customer:</b> <span th:text="${sale.customerName}"></span><br>
-        <b>Served by:</b> <span th:text="${sale.soldBy}"></span>
-    </p>
+    <img class="invoice-brand" th:src="@{/images/medsync-logo-horizontal.png}" alt="MEDSYNC — Smarter Inventory. Better Care.">
+    <h1>Tax invoice</h1>
+    <div class="invoice-meta">
+        <p><span class="muted">Medical store</span><br><b th:text="${store.shopName}"></b></p>
+        <p><span class="muted">Bill number</span><br><b th:text="${sale.billNumber}"></b></p>
+        <p><span class="muted">Date</span><br><b th:text="${#temporals.format(sale.saleTime, 'dd MMM yyyy HH:mm')}"></b></p>
+        <p><span class="muted">Customer</span><br><b th:text="${sale.customerName}"></b></p>
+        <p><span class="muted">Served by</span><br><b th:text="${sale.soldBy}"></b></p>
+    </div>
     <table>
         <thead><tr><th>Medicine</th><th>Batch</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
         <tbody>
@@ -22,8 +24,8 @@
             <td class="num" th:text="${#numbers.formatDecimal(l.lineTotal, 1, 2)}"></td>
         </tr>
         </tbody>
-        <tfoot><tr><td colspan="4" class="num"><b>Grand total (INR)</b></td>
-            <td class="num"><b th:text="${#numbers.formatDecimal(sale.totalAmount, 1, 2)}"></b></td></tr></tfoot>
+        <tfoot><tr><td colspan="4" class="num invoice-total"><b>Grand total (INR)</b></td>
+            <td class="num invoice-total"><b th:text="${#numbers.formatDecimal(sale.totalAmount, 1, 2)}"></b></td></tr></tfoot>
     </table>
     <p class="muted">Thank you. Please check the expiry date before use.</p>
     <p class="noprint"><button class="btn" onclick="window.print()">Print</button>

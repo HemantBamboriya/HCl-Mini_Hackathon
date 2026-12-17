@@ -12,10 +12,13 @@ function batchTable(rows, emptyText) {
 (async function () {
   try {
     const d = await api('/api/reports/dashboard');
+    const medicines = await api('/api/medicines');
+    const availableUnits = medicines.reduce(function (sum, medicine) { return sum + Number(medicine.stock || 0); }, 0);
     document.getElementById('stats').innerHTML =
       statCard("Today's sales", money(d.todayRevenue), 'good') +
       statCard('Bills today', d.todayBills) +
       statCard('Medicines', d.totalMedicines) +
+      statCard('Available units', availableUnits) +
       statCard('Low stock', d.lowStockCount, d.lowStockCount ? 'warn' : '') +
       statCard('Expiring in 30 days', d.expiringSoonCount, d.expiringSoonCount ? 'warn' : '') +
       statCard('Expired batches', d.expiredBatchCount, d.expiredBatchCount ? 'bad' : '') +
@@ -25,7 +28,7 @@ function batchTable(rows, emptyText) {
       new Chart(document.getElementById('trend'), {
         type: 'bar',
         data: { labels: d.trend.map(function (p) { return p.date.slice(5); }),
-                datasets: [{ label: 'Revenue (INR)', data: d.trend.map(function (p) { return p.revenue; }), backgroundColor: '#0aa5a0' }] },
+                datasets: [{ label: 'Revenue (INR)', data: d.trend.map(function (p) { return p.revenue; }), backgroundColor: '#76A8BA', borderRadius: 7 }] },
         options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
       });
     } else {
