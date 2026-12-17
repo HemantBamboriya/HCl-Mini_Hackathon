@@ -2,3 +2,6 @@ target/
 .idea/
 *.iml
 .vscode/
+
+# Database configuration
+/src/main/resources/application.properties
