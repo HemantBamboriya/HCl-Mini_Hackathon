@@ -40,4 +40,20 @@ document.addEventListener('DOMContentLoaded', function () {
     var label = document.getElementById('store-name');
     if (label && store) label.textContent = store.shopName;
   }).catch(function () {});
+
+  var alertBadge = document.getElementById('alerts-nav-count');
+  if (alertBadge) {
+    function refreshAlertCount() {
+      fetch('/api/alerts', { credentials: 'same-origin' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (data) {
+        if (!data) return;
+        var count = data.alerts ? data.alerts.length : 0;
+        alertBadge.textContent = count;
+        alertBadge.hidden = count === 0;
+      }).catch(function () {});
+    }
+    refreshAlertCount();
+    window.setInterval(refreshAlertCount, 30000);
+  }
 });

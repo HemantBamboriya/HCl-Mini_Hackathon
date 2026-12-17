@@ -63,7 +63,7 @@ public class DataLoader implements CommandLineRunner {
             med("Metformin 500", "Antidiabetic", "USV", "Metformin 500mg", "8901006", "4.00", 40, "MET-11", 300, t.plusDays(180));
             med("Ibuprofen 400", "Analgesic", "Abbott", "Ibuprofen 400mg", "8901007", "3.50", 30, "IBU-03", 8, t.plusDays(250));
             med("ORS Sachet", "Rehydration", "FDC", "Oral Rehydration Salts", "8901008", "12.00", 25, "ORS-77", 60, t.plusDays(25));
-            audit.log("SEED", "Sample inventory created");
+            audit.logForStore(demoStore, "SEED", "Sample inventory created");
         }
     }
 

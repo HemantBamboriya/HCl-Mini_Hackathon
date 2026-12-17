@@ -56,6 +56,7 @@ class PharmacyApiIntegrationTest {
     @Test
     void apiRequiresLogin() throws Exception {
         mvc.perform(get("/api/medicines")).andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("WWW-Authenticate"));
+        mvc.perform(get("/api/alerts")).andExpect(status().isUnauthorized());
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(header().doesNotExist("WWW-Authenticate"))
                 .andExpect(content().string(containsString("Email address")));
         mvc.perform(get("/register")).andExpect(status().isOk());
@@ -123,6 +124,75 @@ class PharmacyApiIntegrationTest {
                 "Store ID in the bill number should make bills globally unique");
         mvc.perform(get("/api/medicines/"+privateMedicine).session(second))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void auditLogReturnsStoreScopedDtosAndEmptyLists() throws Exception {
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        String firstEmail="audit-one-"+suffix+"@example.com";
+        String secondEmail="audit-two-"+suffix+"@example.com";
+        String password="SecretPass123!";
+        register("Audit Store One "+suffix,firstEmail,password);
+        register("Audit Store Two "+suffix,secondEmail,password);
+
+        MockHttpSession first=login(firstEmail,password);
+        mvc.perform(get("/api/audit-log").session(first)).andExpect(status().isOk()).andExpect(content().json("[]"));
+        String medicineName="AuditPrivate-"+suffix;
+        String created=mvc.perform(post("/api/medicines").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\""+medicineName+"\",\"price\":10.00,\"reorderLevel\":1,\"batchNumber\":\"AUD-"+suffix+"\",\"quantity\":5,\"expiryDate\":\""+today.plusDays(60)+"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long medicineId=json.readTree(created).get("id").asLong();
+        mvc.perform(post("/api/sales").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(sale(medicineId,1)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/audit-log").session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].action", containsInAnyOrder("MEDICINE_ADDED", "STOCK_ADDED", "SALE", "STOCK_ADJUSTED")))
+                .andExpect(jsonPath("$[0].createdAt", notNullValue()))
+                .andExpect(jsonPath("$[0].performedBy", is(firstEmail)))
+                .andExpect(jsonPath("$[0].store").doesNotExist());
+
+        MockHttpSession second=login(secondEmail,password);
+        mvc.perform(get("/api/audit-log").session(second)).andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void alertsAreCalculatedForOnlyTheSignedInStore() throws Exception {
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        String firstEmail="alerts-one-"+suffix+"@example.com";
+        String secondEmail="alerts-two-"+suffix+"@example.com";
+        String password="SecretPass123!";
+        register("Alerts Store One "+suffix,firstEmail,password);
+        register("Alerts Store Two "+suffix,secondEmail,password);
+
+        MockHttpSession first=login(firstEmail,password);
+        mvc.perform(get("/alerts").session(first)).andExpect(status().isOk());
+        mvc.perform(post("/api/medicines").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"LowAlert-"+suffix+"\",\"price\":10.00,\"reorderLevel\":5,\"batchNumber\":\"LOW-"+suffix+"\",\"quantity\":3,\"expiryDate\":\""+today.plusDays(10)+"\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/medicines").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ExpiredAlert-"+suffix+"\",\"price\":10.00,\"reorderLevel\":1,\"batchNumber\":\"OLD-"+suffix+"\",\"quantity\":2,\"expiryDate\":\""+today.minusDays(2)+"\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/alerts").session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lowStockCount").value(1))
+                .andExpect(jsonPath("$.outOfStockCount").value(1))
+                .andExpect(jsonPath("$.expiringSoonCount").value(1))
+                .andExpect(jsonPath("$.expiredCount").value(1))
+                .andExpect(jsonPath("$.alerts", hasSize(4)))
+                .andExpect(jsonPath("$.alerts[0].priority").value("CRITICAL"));
+
+        MockHttpSession second=login(secondEmail,password);
+        mvc.perform(get("/api/alerts").session(second)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lowStockCount").value(0))
+                .andExpect(jsonPath("$.outOfStockCount").value(0))
+                .andExpect(jsonPath("$.expiringSoonCount").value(0))
+                .andExpect(jsonPath("$.expiredCount").value(0))
+                .andExpect(jsonPath("$.alerts", hasSize(0)));
+        mvc.perform(post("/api/medicines").session(second).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"OwnAlert-"+suffix+"\",\"price\":10.00,\"reorderLevel\":1}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/alerts").session(second)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.outOfStockCount").value(1))
+                .andExpect(jsonPath("$.alerts[0].medicineName").value("OwnAlert-"+suffix));
     }
 
     private void register(String shop, String email, String password) throws Exception {

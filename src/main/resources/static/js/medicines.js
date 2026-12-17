@@ -30,7 +30,7 @@ async function showBatches(id) {
   const b = await api('/api/medicines/' + id + '/batches');
   d.style.display = 'block';
   d.innerHTML = '<h2>Batches of ' + esc(b.length ? b[0].medicineName : '') + '</h2><table><thead><tr><th>Batch</th><th class="num">Qty</th><th>Expiry</th><th class="num">Days left</th><th>Status</th></tr></thead><tbody>' +
-    b.map(function (x) { return '<tr><td>' + esc(x.batchNumber) + '</td><td class="num">' + x.quantity + '</td><td>' + x.expiryDate +
+      b.map(function (x) { return '<tr id="batch-row-' + x.id + '"><td>' + esc(x.batchNumber) + '</td><td class="num">' + x.quantity + '</td><td>' + x.expiryDate +
       '</td><td class="num">' + x.daysToExpiry + '</td><td>' + badge(x.status) + '</td></tr>'; }).join('') + '</tbody></table>';
   d.scrollIntoView({ behavior: 'smooth' });
 }
@@ -80,4 +80,30 @@ document.getElementById('category').addEventListener('change', load);
 document.getElementById('clear').addEventListener('click', function () {
   document.getElementById('search').value = ''; document.getElementById('category').value = ''; load();
 });
-load().catch(function (e) { showMsg(msg, e.message, false); });
+load().then(async function () {
+  const params = new URLSearchParams(window.location.search);
+  const restockId = params.get('restock');
+  if (restockId) {
+    const details = document.getElementById('batch-management');
+    const select = document.getElementById('batchMedicine');
+    if (details && select) {
+      details.open = true;
+      select.value = restockId;
+      details.scrollIntoView({ behavior: 'smooth' });
+      select.focus();
+    }
+    return;
+  }
+  const medicineId = params.get('medicineId');
+  if (medicineId) {
+    await showBatches(medicineId);
+    const batchId = params.get('batchId');
+    if (batchId) {
+      const row = document.getElementById('batch-row-' + batchId);
+      if (row) {
+        row.classList.add('alert-highlight');
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+}).catch(function (e) { showMsg(msg, e.message, false); });

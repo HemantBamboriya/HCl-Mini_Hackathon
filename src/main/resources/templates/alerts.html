@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Alerts')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav('alerts')}"></div>
+<main>
+    <div class="alerts-heading">
+        <div><h1>Alerts</h1><p class="muted">Live stock and expiry alerts for your medical store.</p></div>
+        <button class="btn teal" id="refresh-alerts" type="button">Refresh</button>
+    </div>
+
+    <section class="grid g4 alerts-summary" aria-label="Alert summary">
+        <div class="card stat warn"><div class="label">Low Stock</div><div class="value" id="low-stock-count">—</div></div>
+        <div class="card stat bad"><div class="label">Out of Stock</div><div class="value" id="out-of-stock-count">—</div></div>
+        <div class="card stat warn"><div class="label">Expiring Soon</div><div class="value" id="expiring-count">—</div></div>
+        <div class="card stat bad"><div class="label">Expired Medicines</div><div class="value" id="expired-count">—</div></div>
+    </section>
+
+    <div class="card">
+        <div class="alerts-controls">
+            <div class="alert-filters" role="group" aria-label="Filter alerts">
+                <button class="btn small active" data-filter="ALL" type="button">All Alerts</button>
+                <button class="btn small ghost" data-filter="LOW_STOCK" type="button">Low Stock</button>
+                <button class="btn small ghost" data-filter="OUT_OF_STOCK" type="button">Out of Stock</button>
+                <button class="btn small ghost" data-filter="EXPIRING_SOON" type="button">Expiring Soon</button>
+                <button class="btn small ghost" data-filter="EXPIRED" type="button">Expired</button>
+            </div>
+            <input id="alert-search" type="search" placeholder="Search medicine or batch number" aria-label="Search alerts">
+        </div>
+        <div class="alert-loading muted" id="alerts-loading" role="status" hidden>Loading alerts…</div>
+        <div class="msg" id="alerts-error" role="alert"></div>
+        <table>
+            <thead><tr><th>Medicine Name</th><th>Batch Number</th><th class="num">Available Quantity</th><th>Expiry Date</th><th>Alert Type</th><th>Priority</th><th>Action</th></tr></thead>
+            <tbody id="alerts-rows"><tr><td colspan="7" class="muted">Loading alerts…</td></tr></tbody>
+        </table>
+    </div>
+</main>
+<script th:src="@{/js/alerts.js}"></script>
+</body>
+</html>

@@ -110,6 +110,8 @@ public class SaleService {
         sale.setTotalAmount(total);
         saleRepo.save(sale);
         audit.log("SALE", sale.getBillNumber() + " total " + total + " by " + username);
+        int adjustedUnits = sale.getDetails().stream().mapToInt(SaleDetail::getQuantity).sum();
+        audit.log("STOCK_ADJUSTED", "Deducted " + adjustedUnits + " unit(s) for " + sale.getBillNumber());
         return SaleResponse.from(sale);
     }
 

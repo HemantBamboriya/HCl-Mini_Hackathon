@@ -22,6 +22,7 @@ public class PageController {
     @GetMapping("/medicines") public String medicines() { return "medicines"; }
     @GetMapping("/sell") public String sell() { return "sell"; }
     @GetMapping("/reports") public String reports() { return "reports"; }
+    @GetMapping("/alerts") public String alerts() { return "alerts"; }
     @GetMapping("/audit") public String audit() { return "audit"; }
 
     @GetMapping("/invoice/{id}")

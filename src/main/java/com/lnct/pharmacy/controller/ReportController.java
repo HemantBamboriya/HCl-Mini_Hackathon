@@ -2,7 +2,7 @@ package com.lnct.pharmacy.controller;
 
 import static com.lnct.pharmacy.dto.ReportDtos.*;
 
-import com.lnct.pharmacy.entity.StockLog;
+import com.lnct.pharmacy.dto.StockLogResponse;
 import com.lnct.pharmacy.service.AuditService;
 import com.lnct.pharmacy.service.ReportService;
 import java.time.LocalDate;
@@ -40,5 +40,5 @@ public class ReportController {
     public List<ReorderSuggestion> reorder() { return reportService.reorderList(); }
 
     @GetMapping("/audit-log")
-    public List<StockLog> audit() { return auditService.recent(); }
+    public List<StockLogResponse> audit() { return auditService.recent(); }
 }

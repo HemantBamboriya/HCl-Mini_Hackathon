@@ -5,6 +5,7 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;backgrou
 .nav .brand{font-weight:700;font-size:18px;margin-right:22px}.nav .brand span{color:var(--teal)}
 .nav a{color:#cbd5e1;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px}
 .nav a:hover,.nav a.active{background:rgba(255,255,255,.12);color:#fff}
+.alert-nav-count{display:inline-block;min-width:19px;margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--teal);color:#fff;text-align:center;font-size:11px;font-weight:700}
 .nav .spacer{flex:1}.nav .user{font-size:13px;color:#cbd5e1;margin-right:10px}
 .nav button{background:transparent;border:1px solid #64748b;color:#e2e8f0;border-radius:6px;padding:6px 12px;cursor:pointer}
 main{max-width:1180px;margin:22px auto;padding:0 16px}
@@ -31,6 +32,10 @@ details summary{cursor:pointer;font-weight:600;margin-bottom:10px}
 .login{max-width:360px;margin:12vh auto}.login input{width:100%;margin-bottom:10px}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:14px}.form-grid label{display:grid;gap:6px;font-size:13px;font-weight:600}.form-grid input,.form-grid select{width:100%}.form-grid .wide{grid-column:1/-1}.form-grid small{font-weight:400;color:var(--muted)}
 .table-wrap{overflow-x:auto}
+.alerts-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.alerts-heading h1{margin-bottom:2px}.alerts-heading p{margin:0}
+.alerts-summary .card{margin-bottom:0}.alerts-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.alert-filters{display:flex;gap:6px;flex-wrap:wrap}.alert-filters .btn.active{background:var(--navy);color:#fff}.alert-filters .btn.ghost{background:#e2e8f0;color:var(--text)}
+.alerts-controls input{min-width:240px}.alert-loading{padding:8px 0}.alert-highlight{background:#fffbeb;outline:2px solid #f59e0b}
 @media(max-width:600px){.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.nav{overflow-x:auto;white-space:nowrap}.nav .brand{margin-right:8px}}
+@media(max-width:760px){.alerts-heading,.alerts-controls{align-items:stretch;flex-direction:column}.alerts-controls input{width:100%;min-width:0}.alert-filters .btn{flex:1 1 auto}}
 .invoice{max-width:620px;margin:20px auto;background:#fff;padding:28px;border:1px solid var(--line)}
 @media print{.nav,.noprint{display:none!important}body{background:#fff}.invoice{border:0}}

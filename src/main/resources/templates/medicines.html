@@ -8,7 +8,7 @@
     <div id="msg" class="msg"></div>
 
     <div class="card" sec:authorize="hasRole('ADMIN')">
-        <details>
+        <details id="batch-management">
             <summary>+ Add new medicine (with first batch)</summary>
             <form id="addForm" class="row">
                 <input name="name" placeholder="Name *" required>
