@@ -1,7 +1,71 @@
+# ==============================
+# Java compiled files
+# ==============================
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# ==============================
+# Maven
+# ==============================
 target/
+.mvn/wrapper/maven-wrapper.jar
+
+# ==============================
+# IntelliJ IDEA
+# ==============================
 .idea/
 *.iml
+*.ipr
+*.iws
+out/
+
+# ==============================
+# VS Code
+# ==============================
 .vscode/
 
-# Database configuration
-/src/main/resources/application.properties
+# ==============================
+# Eclipse
+# ==============================
+.classpath
+.project
+.settings/
+
+# ==============================
+# Environment variables & secrets
+# ==============================
+.env
+.env.*
+!.env.example
+application-local.properties
+application-secret.properties
+application-dev.properties
+*.pem
+*.key
+*.p12
+*.jks
+
+# ==============================
+# OS generated files
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# Temporary files
+# ==============================
+*.tmp
+*.swp
+*.bak
+*.orig
+
+# ==============================
+# Database local files & backups
+# ==============================
+*.sql.gz
+*.sqlite
+*.db
