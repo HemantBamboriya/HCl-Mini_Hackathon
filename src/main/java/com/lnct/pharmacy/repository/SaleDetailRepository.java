@@ -16,8 +16,16 @@ public interface SaleDetailRepository extends JpaRepository<SaleDetail, Long> {
          + "where d.sale.saleTime >= :from group by d.medicine.name order by sum(d.quantity) desc")
     List<Object[]> topSelling(@Param("from") LocalDateTime from);
 
+    @Query("select d.medicine.name, sum(d.quantity), sum(d.lineTotal) from SaleDetail d "
+         + "where d.sale.store.id=:storeId and d.sale.saleTime>=:from group by d.medicine.name order by sum(d.quantity) desc")
+    List<Object[]> topSellingInStore(@Param("storeId") Long storeId, @Param("from") LocalDateTime from);
+
     /** [medicineId, totalQty] */
     @Query("select d.medicine.id, sum(d.quantity) from SaleDetail d "
          + "where d.sale.saleTime >= :from group by d.medicine.id")
     List<Object[]> soldSince(@Param("from") LocalDateTime from);
+
+    @Query("select d.medicine.id, sum(d.quantity) from SaleDetail d "
+         + "where d.sale.store.id=:storeId and d.sale.saleTime>=:from group by d.medicine.id")
+    List<Object[]> soldSinceInStore(@Param("storeId") Long storeId, @Param("from") LocalDateTime from);
 }

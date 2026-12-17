@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register your store')}"></head>
+<body>
+<main class="login card">
+    <h1>Register your medical store</h1>
+    <p class="muted">Create an account to start a private PharmaTrack workspace for your store.</p>
+    <div id="register-message" class="msg" hidden></div>
+    <form id="register-form">
+        <input name="shopName" placeholder="Medical store name" maxlength="120" required>
+        <input name="email" type="email" placeholder="Email address" maxlength="254" required>
+        <input name="password" type="password" placeholder="Password (at least 8 characters)" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <button class="btn" style="width:100%" type="submit">Create store account</button>
+    </form>
+    <p class="muted" style="margin-top:14px">Already registered? <a th:href="@{/login}">Sign in</a></p>
+</main>
+<script th:src="@{/js/register.js}" defer></script>
+</body>
+</html>

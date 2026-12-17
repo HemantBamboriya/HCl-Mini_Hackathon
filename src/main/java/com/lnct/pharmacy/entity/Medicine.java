@@ -18,6 +18,9 @@ public class Medicine {
     private BigDecimal price;
     @Column(name = "reorder_level", nullable = false)
     private int reorderLevel = 10;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -35,4 +38,6 @@ public class Medicine {
     public void setPrice(BigDecimal price) { this.price = price; }
     public int getReorderLevel() { return reorderLevel; }
     public void setReorderLevel(int reorderLevel) { this.reorderLevel = reorderLevel; }
+    public Store getStore() { return store; }
+    public void setStore(Store store) { this.store = store; }
 }

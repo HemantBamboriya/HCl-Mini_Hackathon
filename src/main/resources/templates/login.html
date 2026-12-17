@@ -7,12 +7,14 @@
     <p class="muted">Smart Inventory &amp; Medicine Expiry Management</p>
     <div class="msg err" th:if="${param.error}">Invalid username or password.</div>
     <div class="msg ok" th:if="${param.logout}">You have been logged out.</div>
+    <div class="msg ok" th:if="${param.registered}">Store registered. Sign in with your email and password.</div>
     <form th:action="@{/login}" method="post">
-        <input name="username" placeholder="Username" autofocus required>
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input name="username" type="text" placeholder="Email address or username" autofocus required>
         <input name="password" type="password" placeholder="Password" required>
         <button class="btn" style="width:100%" type="submit">Sign in</button>
     </form>
-    <p class="muted">Demo: <code>admin / admin123</code> &nbsp;or&nbsp; <code>cashier / cashier123</code></p>
+    <p class="muted"><a class="btn teal" style="display:block;text-align:center;text-decoration:none" th:href="@{/register}">Register a new store</a></p>
 </div>
 </body>
 </html>

@@ -1,31 +1,364 @@
 {
-  "info": { "name": "PharmaTrack API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
-  "auth": { "type": "basic", "basic": [ { "key": "username", "value": "admin", "type": "string" }, { "key": "password", "value": "admin123", "type": "string" } ] },
-  "variable": [ { "key": "baseUrl", "value": "http://localhost:8080" } ],
+  "info": {
+    "name": "PharmaTrack API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "email",
+      "value": "owner@example.com"
+    },
+    {
+      "key": "password",
+      "value": "replace-with-a-strong-password"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    }
+  ],
   "item": [
-    { "name": "Add medicine (with first batch)", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ],
-      "url": "{{baseUrl}}/api/medicines",
-      "body": { "mode": "raw", "raw": "{\n  \"name\": \"Azithromycin 500\",\n  \"category\": \"Antibiotic\",\n  \"manufacturer\": \"Cipla\",\n  \"composition\": \"Azithromycin 500mg\",\n  \"price\": 25.00,\n  \"reorderLevel\": 15,\n  \"batchNumber\": \"AZI-01\",\n  \"quantity\": 100,\n  \"expiryDate\": \"2027-06-30\"\n}" } } },
-    { "name": "List medicines", "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines?search=&category=" } },
-    { "name": "Update medicine", "request": { "method": "PUT", "header": [ { "key": "Content-Type", "value": "application/json" } ],
-      "url": "{{baseUrl}}/api/medicines/1",
-      "body": { "mode": "raw", "raw": "{\n  \"name\": \"Paracetamol 500\",\n  \"category\": \"Analgesic\",\n  \"manufacturer\": \"Cipla\",\n  \"composition\": \"Paracetamol 500mg\",\n  \"price\": 2.75,\n  \"reorderLevel\": 60\n}" } } },
-    { "name": "Add batch", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ],
-      "url": "{{baseUrl}}/api/medicines/1/batches",
-      "body": { "mode": "raw", "raw": "{\n  \"batchNumber\": \"PCM-B2\",\n  \"quantity\": 150,\n  \"expiryDate\": \"2027-09-30\"\n}" } } },
-    { "name": "Record sale (FEFO)", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ],
-      "url": "{{baseUrl}}/api/sales",
-      "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Ravi\",\n  \"items\": [ { \"medicineId\": 3, \"quantity\": 30 }, { \"medicineId\": 1, \"quantity\": 5 } ]\n}" } } },
-    { "name": "Sell expired medicine (expect 400)", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ],
-      "url": "{{baseUrl}}/api/sales",
-      "body": { "mode": "raw", "raw": "{\n  \"items\": [ { \"medicineId\": 5, \"quantity\": 1 } ]\n}" } } },
-    { "name": "Low-stock alerts", "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines/low-stock" } },
-    { "name": "Expiring within 90 days", "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines/expiring?days=90" } },
-    { "name": "Expired stock", "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines/expired" } },
-    { "name": "Substitutes", "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines/1/substitutes" } },
-    { "name": "Daily sales report", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/daily-sales" } },
-    { "name": "Dashboard summary", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/dashboard" } },
-    { "name": "Reorder list", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/reorder-list" } },
-    { "name": "Audit log (admin)", "request": { "method": "GET", "url": "{{baseUrl}}/api/audit-log" } }
+    {
+      "name": "Get registration page (CSRF)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/register"
+      },
+      "event": [
+        {
+          "event": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const html=pm.response.text(); const m=html.match(/<meta name=\"_csrf\" content=\"([^\"]+)/); if(m) pm.collectionVariables.set('csrfToken',m[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register a store owner",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"shopName\": \"My Medical Store\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        }
+      },
+      "event": [
+        {
+          "event": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Store registered', function () { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get login page (CSRF)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/login"
+      },
+      "event": [
+        {
+          "event": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const html=pm.response.text(); const m=html.match(/<meta name=\"_csrf\" content=\"([^\"]+)/); if(m) pm.collectionVariables.set('csrfToken',m[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login with email and password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "url": "{{baseUrl}}/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{email}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrfToken}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "event": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', function () { pm.expect(pm.response.code).to.be.oneOf([302, 303]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Current store",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/store/current",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "store",
+            "current"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Add medicine (with first batch)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/medicines",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Azithromycin 500\",\n  \"category\": \"Antibiotic\",\n  \"manufacturer\": \"Cipla\",\n  \"composition\": \"Azithromycin 500mg\",\n  \"price\": 25.00,\n  \"reorderLevel\": 15,\n  \"batchNumber\": \"AZI-01\",\n  \"quantity\": 100,\n  \"expiryDate\": \"2027-06-30\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List medicines",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/medicines?search=&category="
+      }
+    },
+    {
+      "name": "Update medicine",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/medicines/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Paracetamol 500\",\n  \"category\": \"Analgesic\",\n  \"manufacturer\": \"Cipla\",\n  \"composition\": \"Paracetamol 500mg\",\n  \"price\": 2.75,\n  \"reorderLevel\": 60\n}"
+        }
+      }
+    },
+    {
+      "name": "Add batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/medicines/1/batches",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batchNumber\": \"PCM-B2\",\n  \"quantity\": 150,\n  \"expiryDate\": \"2027-09-30\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Record sale (FEFO)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/sales",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Ravi\",\n  \"items\": [ { \"medicineId\": 3, \"quantity\": 30 }, { \"medicineId\": 1, \"quantity\": 5 } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Sell expired medicine (expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/sales",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [ { \"medicineId\": 5, \"quantity\": 1 } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Low-stock alerts",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/medicines/low-stock"
+      }
+    },
+    {
+      "name": "Expiring within 90 days",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/medicines/expiring?days=90"
+      }
+    },
+    {
+      "name": "Expired stock",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/medicines/expired"
+      }
+    },
+    {
+      "name": "Substitutes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/medicines/1/substitutes"
+      }
+    },
+    {
+      "name": "Daily sales report",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reports/daily-sales"
+      }
+    },
+    {
+      "name": "Dashboard summary",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reports/dashboard"
+      }
+    },
+    {
+      "name": "Reorder list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reports/reorder-list"
+      }
+    },
+    {
+      "name": "Audit log (admin)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/audit-log"
+      }
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "_csrf",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrfToken}}",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    }
   ]
 }

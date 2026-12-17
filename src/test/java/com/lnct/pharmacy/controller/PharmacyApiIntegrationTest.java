@@ -1,12 +1,14 @@
 package com.lnct.pharmacy.controller;
 
 import static org.hamcrest.Matchers.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lnct.pharmacy.repository.AdminRepository;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MvcResult;
 
 /** End-to-end tests: real Spring context, security and an in-memory H2 database. */
 @SpringBootTest
@@ -24,9 +29,12 @@ class PharmacyApiIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired AdminRepository admins;
 
-    private final RequestPostProcessor admin = httpBasic("admin", "admin123");
-    private final RequestPostProcessor cashier = httpBasic("cashier", "cashier123");
+    private final RequestPostProcessor admin = request -> {
+        MockHttpServletRequest authenticated = user("admin").roles("ADMIN").postProcessRequest(request);
+        return csrf().postProcessRequest(authenticated);
+    };
     private final LocalDate today = LocalDate.now();
 
     /** Creates a unique medicine (so tests do not depend on each other) and returns its id. */
@@ -47,7 +55,86 @@ class PharmacyApiIntegrationTest {
 
     @Test
     void apiRequiresLogin() throws Exception {
-        mvc.perform(get("/api/medicines")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/medicines")).andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("WWW-Authenticate"));
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().string(containsString("Email address")));
+        mvc.perform(get("/register")).andExpect(status().isOk());
+        mvc.perform(get("/")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    void separateStoresLoginLogoutAndRemainIsolated() throws Exception {
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        String email1="one-"+suffix+"@example.com", email2="two-"+suffix+"@example.com";
+        String password="SecretPass123!";
+        register("Store One "+suffix,email1,password);
+        register("Store Two "+suffix,email2,password);
+        long firstStoreId=admins.findByEmailIgnoreCase(email1).orElseThrow().getStore().getId();
+        long secondStoreId=admins.findByEmailIgnoreCase(email2).orElseThrow().getStore().getId();
+
+        MockHttpSession first=login(email1,password);
+        mvc.perform(get("/api/store/current").session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Store One "+suffix));
+        mvc.perform(get("/").session(first)).andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")));
+        String created=mvc.perform(post("/api/medicines").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Private-"+suffix+"\",\"price\":10.00,\"reorderLevel\":1,\"batchNumber\":\"P-"+suffix+"\",\"quantity\":5,\"expiryDate\":\""+today.plusDays(30)+"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long privateMedicine=json.readTree(created).get("id").asLong();
+        mvc.perform(get("/api/reports/dashboard").session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMedicines").value(1));
+        mvc.perform(post("/api/sales").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"medicineId\":"+privateMedicine+",\"quantity\":1},{\"medicineId\":999999,\"quantity\":1}]}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/medicines/"+privateMedicine).session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(5));
+        String firstSale=mvc.perform(post("/api/sales").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(sale(privateMedicine,1)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String firstBill=json.readTree(firstSale).get("billNumber").asText();
+        org.junit.jupiter.api.Assertions.assertEquals("BILL-"+firstStoreId+"-000001",firstBill);
+        String nextFirstSale=mvc.perform(post("/api/sales").session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(sale(privateMedicine,1)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals("BILL-"+firstStoreId+"-000002",
+                json.readTree(nextFirstSale).get("billNumber").asText());
+
+        MvcResult logout=mvc.perform(post("/logout").session(first).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?logout")).andReturn();
+        org.junit.jupiter.api.Assertions.assertNotNull(logout.getResponse().getCookie("JSESSIONID"));
+        mvc.perform(get("/").session(first)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/medicines").session(first)).andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
+
+        MockHttpSession second=login(email2,password);
+        mvc.perform(get("/api/store/current").session(second)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Store Two "+suffix));
+        mvc.perform(get("/api/reports/dashboard").session(second)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMedicines").value(0));
+        String secondMedicine=mvc.perform(post("/api/medicines").session(second).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Private-2-"+suffix+"\",\"price\":10.00,\"reorderLevel\":1,\"batchNumber\":\"P2-"+suffix+"\",\"quantity\":5,\"expiryDate\":\""+today.plusDays(30)+"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long secondMedicineId=json.readTree(secondMedicine).get("id").asLong();
+        String secondSale=mvc.perform(post("/api/sales").session(second).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(sale(secondMedicineId,1)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String secondBill=json.readTree(secondSale).get("billNumber").asText();
+        org.junit.jupiter.api.Assertions.assertEquals("BILL-"+secondStoreId+"-000001",secondBill);
+        org.junit.jupiter.api.Assertions.assertNotEquals(firstBill,secondBill,
+                "Store ID in the bill number should make bills globally unique");
+        mvc.perform(get("/api/medicines/"+privateMedicine).session(second))
+                .andExpect(status().isNotFound());
+    }
+
+    private void register(String shop, String email, String password) throws Exception {
+        mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopName\":\""+shop+"\",\"email\":\""+email+"\",\"password\":\""+password+"\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    private MockHttpSession login(String email, String password) throws Exception {
+        MvcResult result=mvc.perform(post("/login").with(csrf()).param("username",email).param("password",password))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        return (MockHttpSession) result.getRequest().getSession(false);
     }
 
     @Test
@@ -146,17 +233,6 @@ class PharmacyApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalBills", greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.topMedicines[?(@.quantity>=2)]", not(empty())));
-    }
-
-    @Test
-    void cashierCanSellButCannotEditStockOrReadAuditLog() throws Exception {
-        long id = newMedicine("C1", 20, today.plusDays(100), 1);
-        mvc.perform(post("/api/sales").with(cashier).contentType(MediaType.APPLICATION_JSON).content(sale(id, 1)))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.soldBy").value("cashier"));
-        mvc.perform(post("/api/medicines").with(cashier).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"X\",\"price\":1}")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/audit-log").with(cashier)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/audit-log").with(admin)).andExpect(status().isOk());
     }
 
     @Test

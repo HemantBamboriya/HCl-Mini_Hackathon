@@ -1,6 +1,13 @@
 async function api(url, options) {
   options = options || {};
-  const res = await fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin' }, options));
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  const method = String(options.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const token = document.querySelector('meta[name="_csrf"]');
+    const header = document.querySelector('meta[name="_csrf_header"]');
+    if (token && header) headers[header.content] = token.content;
+  }
+  const res = await fetch(url, Object.assign({}, options, { headers, credentials: 'same-origin' }));
   if (res.redirected && res.url.indexOf('/login') >= 0) { location.href = '/login'; throw new Error('Session expired'); }
   const text = await res.text();
   let data = null;
@@ -24,3 +31,13 @@ function badge(status) {
 function showMsg(el, text, ok) { el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; }
 function today() { return new Date().toISOString().slice(0, 10); }
 function emptyRow(cols, text) { return '<tr><td colspan="' + cols + '" class="muted">' + esc(text) + '</td></tr>'; }
+
+document.addEventListener('DOMContentLoaded', function () {
+  fetch('/api/store/current', { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) return null;
+    return r.json();
+  }).then(function (store) {
+    var label = document.getElementById('store-name');
+    if (label && store) label.textContent = store.shopName;
+  }).catch(function () {});
+});

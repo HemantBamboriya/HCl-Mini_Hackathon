@@ -3,6 +3,8 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <title th:text="${title} + ' | PharmaTrack'">PharmaTrack</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <script th:src="@{/js/app.js}"></script>
@@ -16,8 +18,9 @@
     <a th:href="@{/reports}" th:classappend="${active == 'reports'} ? 'active'">Reports</a>
     <a th:href="@{/audit}" sec:authorize="hasRole('ADMIN')" th:classappend="${active == 'audit'} ? 'active'">Audit Log</a>
     <div class="spacer"></div>
+    <span class="user" id="store-name"></span>
     <span class="user">Signed in as <b sec:authentication="name">user</b></span>
-    <form th:action="@{/logout}" method="post" style="margin:0"><button type="submit">Logout</button></form>
+    <form th:action="@{/logout}" method="post" style="margin:0"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit">Logout</button></form>
 </nav>
 </body>
 </html>

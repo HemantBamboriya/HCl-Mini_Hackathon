@@ -3,14 +3,19 @@ package com.lnct.pharmacy.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.lnct.pharmacy.dto.SaleRequest;
 import com.lnct.pharmacy.dto.SaleResponse;
 import com.lnct.pharmacy.entity.Batch;
 import com.lnct.pharmacy.entity.Medicine;
+import com.lnct.pharmacy.entity.Store;
+import com.lnct.pharmacy.entity.StoreBillSequence;
 import com.lnct.pharmacy.exception.*;
 import com.lnct.pharmacy.repository.*;
+import com.lnct.pharmacy.security.StoreContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,7 +37,12 @@ class SaleServiceTest {
     @Mock MedicineRepository medicineRepo;
     @Mock BatchRepository batchRepo;
     @Mock AuditService audit;
+    @Mock StoreContext storeContext;
+    @Mock StoreRepository storeRepo;
+    @Mock StoreBillSequenceRepository billSequences;
     @InjectMocks SaleService service;
+
+    private StoreBillSequence sequence;
 
     private final LocalDate today = LocalDate.now();
     private Medicine med;
@@ -44,7 +54,18 @@ class SaleServiceTest {
         med.setName("Amoxicillin");
         med.setPrice(new BigDecimal("8.00"));
         when(medicineRepo.findById(1L)).thenReturn(Optional.of(med));
-        when(saleRepo.countBySaleTimeBetween(any(), any())).thenReturn(0L);
+        lenient().when(medicineRepo.findByIdAndStoreId(anyLong(), eq(1L)))
+                .thenAnswer(call -> medicineRepo.findById(call.getArgument(0)));
+        lenient().when(batchRepo.findSellableInStore(anyLong(), eq(1L), any()))
+                .thenAnswer(call -> batchRepo.findSellable(call.getArgument(0), call.getArgument(2)));
+        lenient().when(batchRepo.findExpiredWithStockInStore(anyLong(), eq(1L), any()))
+                .thenAnswer(call -> batchRepo.findExpiredWithStock(call.getArgument(0), call.getArgument(2)));
+        lenient().when(batchRepo.findByMedicineAndBatchInStore(anyLong(), eq(1L), anyString()))
+                .thenAnswer(call -> batchRepo.findByMedicineIdAndBatchNumber(call.getArgument(0), call.getArgument(2)));
+        when(storeContext.currentStoreIdOrNull()).thenReturn(1L);
+        when(storeRepo.findByIdForUpdate(1L)).thenReturn(Optional.of(new Store("Test store")));
+        sequence = new StoreBillSequence(1L, 0);
+        when(billSequences.findByStoreIdForUpdate(1L)).thenReturn(Optional.of(sequence));
     }
 
     private Batch batch(String no, int qty, LocalDate expiry) {
@@ -84,8 +105,31 @@ class SaleServiceTest {
         when(batchRepo.findSellable(1L, today)).thenReturn(List.of(batch("A", 10, today.plusDays(50))));
         SaleResponse r = service.createSale(req(1, null), "admin");
         assertTrue(r.billNumber().startsWith("BILL-"));
-        assertTrue(r.billNumber().endsWith("-0001"));
+        assertEquals("BILL-1-000001", r.billNumber());
         assertEquals("admin", r.soldBy());
+    }
+
+    @Test
+    void sequenceIncrementsForConsecutiveSales() {
+        when(batchRepo.findSellable(1L, today)).thenReturn(List.of(batch("A", 10, today.plusDays(50))));
+        SaleResponse first = service.createSale(req(1, null), "admin");
+        SaleResponse second = service.createSale(req(1, null), "admin");
+        assertEquals("BILL-1-000001", first.billNumber());
+        assertEquals("BILL-1-000002", second.billNumber());
+        assertEquals(2, sequence.getLastSequence());
+    }
+
+    @Test
+    void firstCounterInitializesFromExistingBillSuffixes() {
+        when(batchRepo.findSellable(1L, today)).thenReturn(List.of(batch("A", 10, today.plusDays(50))));
+        when(billSequences.findByStoreIdForUpdate(1L)).thenReturn(Optional.empty());
+        when(saleRepo.findBillNumbersByStoreId(1L)).thenReturn(List.of("BILL-20261216-0004", "BILL-20261217-0009"));
+        when(billSequences.saveAndFlush(any(StoreBillSequence.class)))
+                .thenAnswer(call -> call.getArgument(0));
+
+        SaleResponse result = service.createSale(req(1, null), "admin");
+
+        assertEquals("BILL-1-000010", result.billNumber());
     }
 
     @Test
@@ -177,7 +221,7 @@ class SaleServiceTest {
         when(batchRepo.findSellable(1L, today)).thenReturn(List.of(batch("A", 10, today.plusDays(30))));
 
         SaleResponse r = service.createSale(new SaleRequest(null, List.of(
-                new SaleRequest.Item(1L, 2, null), new SaleRequest.Item(2L, 4, null))), "cashier");
+                new SaleRequest.Item(1L, 2, null), new SaleRequest.Item(2L, 4, null))), "admin");
 
         assertEquals(new BigDecimal("28.00"), r.totalAmount());   // 2*8 + 4*3
         assertEquals(2, r.items().size());

@@ -5,11 +5,12 @@ import com.lnct.pharmacy.dto.SaleResponse;
 import com.lnct.pharmacy.entity.*;
 import com.lnct.pharmacy.exception.*;
 import com.lnct.pharmacy.repository.*;
+import com.lnct.pharmacy.security.StoreContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,14 +22,26 @@ public class SaleService {
     private final MedicineRepository medicineRepo;
     private final BatchRepository batchRepo;
     private final AuditService audit;
+    private final StoreContext storeContext;
+    private final StoreRepository storeRepo;
+    private final StoreBillSequenceRepository billSequences;
+
+    public SaleService(SaleRepository saleRepo, MedicineRepository medicineRepo,
+                       BatchRepository batchRepo, AuditService audit) {
+        this(saleRepo, medicineRepo, batchRepo, audit, null, null, null);
+    }
 
     @Autowired
     public SaleService(SaleRepository saleRepo, MedicineRepository medicineRepo,
-                       BatchRepository batchRepo, AuditService audit) {
+                       BatchRepository batchRepo, AuditService audit, StoreContext storeContext,
+                       StoreRepository storeRepo, StoreBillSequenceRepository billSequences) {
         this.saleRepo = saleRepo;
         this.medicineRepo = medicineRepo;
         this.batchRepo = batchRepo;
         this.audit = audit;
+        this.storeContext = storeContext;
+        this.storeRepo = storeRepo;
+        this.billSequences = billSequences;
     }
 
     /**
@@ -43,17 +56,25 @@ public class SaleService {
         Sale sale = new Sale();
         sale.setSaleTime(now);
         sale.setSoldBy(username);
+        Long storeId = storeId();
+        if (storeId == null) throw new BusinessException("A signed-in medical store is required to complete a sale.");
+        if (storeRepo == null || billSequences == null)
+            throw new IllegalStateException("Persistent bill sequencing is not configured.");
+        Store lockedStore = storeRepo.findByIdForUpdate(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medical store " + storeId + " not found"));
+        sale.setStore(lockedStore);
         sale.setCustomerName(req.customerName() == null || req.customerName().isBlank() ? "Walk-in" : req.customerName().trim());
-        sale.setBillNumber(nextBillNumber(now));
+        sale.setBillNumber(nextBillNumber(storeId));
 
         BigDecimal total = BigDecimal.ZERO;
         for (SaleRequest.Item item : req.items()) {
-            Medicine med = medicineRepo.findById(item.medicineId())
+            Medicine med = (storeId == null ? medicineRepo.findById(item.medicineId()) : medicineRepo.findByIdAndStoreId(item.medicineId(), storeId))
                     .orElseThrow(() -> new ResourceNotFoundException("Medicine " + item.medicineId() + " not found"));
             int remaining = item.quantity();
 
             if (item.batchNumber() != null && !item.batchNumber().isBlank()) {
-                Batch b = batchRepo.findByMedicineIdAndBatchNumber(med.getId(), item.batchNumber().trim())
+                Batch b = (storeId == null ? batchRepo.findByMedicineIdAndBatchNumber(med.getId(), item.batchNumber().trim())
+                        : batchRepo.findByMedicineAndBatchInStore(med.getId(), storeId, item.batchNumber().trim()))
                         .orElseThrow(() -> new ResourceNotFoundException(
                                 "Batch " + item.batchNumber() + " not found for " + med.getName()));
                 ensureNotExpired(b, today);
@@ -64,10 +85,12 @@ public class SaleService {
                 continue;
             }
 
-            List<Batch> sellable = batchRepo.findSellable(med.getId(), today);
+            List<Batch> sellable = storeId == null ? batchRepo.findSellable(med.getId(), today)
+                    : batchRepo.findSellableInStore(med.getId(), storeId, today);
             int available = sellable.stream().mapToInt(Batch::getQuantity).sum();
             if (available < remaining) {
-                List<Batch> expired = batchRepo.findExpiredWithStock(med.getId(), today);
+                List<Batch> expired = storeId == null ? batchRepo.findExpiredWithStock(med.getId(), today)
+                        : batchRepo.findExpiredWithStockInStore(med.getId(), storeId, today);
                 if (!expired.isEmpty()) {
                     Batch e = expired.get(0);
                     String why = available == 0 ? "" : " (only " + available + " valid units available)";
@@ -92,13 +115,16 @@ public class SaleService {
 
     @Transactional(readOnly = true)
     public SaleResponse get(Long id) {
-        return SaleResponse.from(saleRepo.findById(id)
+        Long storeId = storeId();
+        return SaleResponse.from((storeId == null ? saleRepo.findById(id) : saleRepo.findByIdAndStoreId(id, storeId))
                 .orElseThrow(() -> new ResourceNotFoundException("Sale " + id + " not found")));
     }
 
     @Transactional(readOnly = true)
     public List<SaleResponse> forDate(LocalDate date) {
-        return saleRepo.findBySaleTimeBetweenOrderBySaleTimeDesc(date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+        Long storeId = storeId();
+        return (storeId == null ? saleRepo.findBySaleTimeBetweenOrderBySaleTimeDesc(date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                : saleRepo.findByStoreIdAndSaleTimeBetweenOrderBySaleTimeDesc(storeId, date.atStartOfDay(), date.plusDays(1).atStartOfDay()))
                 .stream().map(SaleResponse::from).toList();
     }
 
@@ -117,13 +143,38 @@ public class SaleService {
         d.setQuantity(qty);
         d.setUnitPrice(med.getPrice());
         d.setLineTotal(med.getPrice().multiply(BigDecimal.valueOf(qty)));
+        d.setStore(sale.getStore());
         sale.addDetail(d);
         return d.getLineTotal();
     }
 
-    private String nextBillNumber(LocalDateTime now) {
-        LocalDate d = now.toLocalDate();
-        long n = saleRepo.countBySaleTimeBetween(d.atStartOfDay(), d.plusDays(1).atStartOfDay()) + 1;
-        return "BILL-" + d.format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + String.format("%04d", n);
+    private String nextBillNumber(Long storeId) {
+        // The parent store lock serializes first-use initialization as well as all later increments.
+        StoreBillSequence sequence = billSequences.findByStoreIdForUpdate(storeId).orElseGet(() -> {
+            long previous = saleRepo.findBillNumbersByStoreId(storeId).stream()
+                    .mapToLong(this::sequenceFromExistingNumber)
+                    .max().orElse(0L);
+            return billSequences.saveAndFlush(new StoreBillSequence(storeId, previous));
+        });
+        long next = Math.addExact(sequence.getLastSequence(), 1L);
+        sequence.setLastSequence(next);
+        return "BILL-" + storeId + "-" + String.format("%06d", next);
+    }
+
+    private long sequenceFromExistingNumber(String billNumber) {
+        // Legacy bills used BILL-yyyyMMdd-####; seed from their trailing sequence rather than reset blindly.
+        int separator = billNumber.lastIndexOf('-');
+        if (separator < 0) return 0L;
+        String suffix = billNumber.substring(separator + 1);
+        if (!Pattern.matches("\\d+", suffix)) return 0L;
+        try {
+            return Long.parseLong(suffix);
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
+    }
+
+    private Long storeId() {
+        return storeContext == null ? null : storeContext.currentStoreIdOrNull();
     }
 }

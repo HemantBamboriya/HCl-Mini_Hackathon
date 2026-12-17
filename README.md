@@ -4,6 +4,7 @@ LNCT x HCL Mini Hackathon (17-18 Dec 2026), Problem Statement 5.
 
 A Spring Boot web application for small pharmacies. It tracks medicine stock by batch, records sales,
 deducts stock automatically, blocks expired medicines from being sold, and raises low-stock and expiry alerts.
+Multiple stores can register and sign in independently. Each store owner has the only role, ADMIN, and the store's inventory, sales, reports, and audit entries are isolated by store ID inside the configured MySQL database.
 
 ## Tech stack
 Java 17+, Spring Boot 3.5, Spring Core (IoC / DI), Spring Data JPA (Hibernate), MySQL, Spring Security,
@@ -12,7 +13,9 @@ Thymeleaf (UI), Postman (API testing), GitHub.
 ## Features
 | Required (PDF) | Where |
 |---|---|
-| Admin login | Spring Security form login + HTTP Basic (roles ADMIN, CASHIER) |
+| Admin login | Custom Thymeleaf email/password form with Spring Security sessions and BCrypt |
+| Store registration | Public register page at `/register`; email becomes the store owner's login |
+| Tenant separation | Each store has its own dashboard and store-scoped inventory, batches, sales, reports, logs and accounts |
 | Add / update medicine, batch number, quantity, expiry | `/api/medicines`, `/api/medicines/{id}/batches` |
 | Record sales, stock auto-reduced | `POST /api/sales` (single transaction) |
 | Low-stock alerts | `GET /api/medicines/low-stock` + dashboard |
@@ -29,7 +32,7 @@ Thymeleaf (UI), Postman (API testing), GitHub.
 - **Search & filter** by name, composition, barcode and category.
 - **Substitute suggestions** (same composition, in stock).
 - **Scheduled expiry check** (`@Scheduled`, 08:00 daily and at start-up) written to the audit log.
-- **Audit log** of who changed what, and **role-based access** (CASHIER can sell, cannot edit stock).
+- **Audit log** of who changed what; each store owner has full admin access to their own store.
 - Top-selling report and CSV export of the daily report.
 
 ## Setup
@@ -44,21 +47,28 @@ Thymeleaf (UI), Postman (API testing), GitHub.
    ```bash
    mvn spring-boot:run
    ```
-5. Open http://localhost:8080
+5. Open http://localhost:8080 and choose **Register a new store**, or sign in to an existing store.
 
-Demo logins (created on first start together with sample medicines): `admin / admin123`, `cashier / cashier123`.
+New MySQL installations do not create shared demo logins. The store owner registers with an email, shop name and password; this creates the store and its Admin account. Optional demo seed data is disabled by default; set `DEMO_SEED=true` only for a disposable demo database to create `admin / admin123` and sample stock.
+
+Existing databases are upgraded by Hibernate with tenant columns. At startup, unassigned legacy accounts and pharmacy records are assigned to a generated legacy store so current data remains available to existing accounts. New registrations get their own store ID and do not see that store's inventory or sales.
+
+For an existing MySQL database, run `database/migrations/2026-12-17-store-bill-sequences.sql` once. It initializes each store's persistent bill counter from the highest numeric suffix in its existing bill records, ensures global bill-number uniqueness, and removes the earlier tenant-scoped composite index if present. It stops if global bill-number duplicates exist and does not delete sales.
 
 **No MySQL yet?** Try it with an in-memory database: `mvn spring-boot:run -Dspring-boot.run.profiles=h2`
 (data is lost on restart; use MySQL for the final demo).
+
 
 ## Database tables
 `admin`, `medicine`, `batch`, `sale`, `sale_detail`, `stock_log`  (see `database/pharmacy_schema.sql`).
 
 ## REST API
-All endpoints need login (browser session, or HTTP Basic in Postman). `POST/PUT /api/medicines/**` and `/api/audit-log` are ADMIN only.
+Protected endpoints require a signed-in session. The `/api/**` endpoints return HTTP 401 without a Basic authentication challenge; browser pages redirect to `/login`. CSRF protection applies to POST, PUT, PATCH and DELETE requests. All store accounts use the single ADMIN role, scoped to their own store.
 
 | Method | Endpoint | Description |
 |---|---|---|
+| POST | `/api/auth/register` | Register a store owner (`shopName`, `email`, `password`) |
+| GET | `/api/store/current` | Current account's store name and email |
 | POST | `/api/medicines` | Add medicine (optionally with first batch) |
 | GET | `/api/medicines?search=&category=` | List with stock, expiry status, low-stock flag |
 | GET | `/api/medicines/{id}` | One medicine |
@@ -85,7 +95,7 @@ POST /api/sales
 Optional `"batchNumber"` per item to force a batch. An expired batch returns HTTP 400:
 `Batch SYR-09 of Cough Syrup 100ml expired on 2026-12-12 and cannot be sold`.
 
-Import `postman/PharmaTrack.postman_collection.json` into Postman (Basic auth admin/admin123 is preconfigured).
+Import `postman/PharmaTrack.postman_collection.json` into Postman. Set the `email` and `password` collection variables, then run requests in order: the collection fetches a CSRF token, registers the store, fetches the login page, signs in, and uses Postman's session cookie jar for protected requests. The final request logs out and clears the session.
 
 ## Tests
 ```bash
@@ -95,7 +105,7 @@ mvn test
 - `SaleServiceTest`: FEFO batch splitting, expired-batch blocking, insufficient stock, bill numbers, totals.
 - `StockServiceTest`: stock and expiry calculation, low-stock rule, duplicate batches, substitutes.
 - `ExpiryStatusTest`: the 30 / 90 day colour boundaries.
-- `PharmacyApiIntegrationTest`: full API with security: login, roles, sale rollback, reports, validation.
+- `PharmacyApiIntegrationTest`: session login/logout, two-store isolation, CSRF, cache headers, unauthenticated redirects/401s, sale rollback, reports and validation.
 
 ## Project structure
 ```
@@ -113,5 +123,5 @@ config/      SecurityConfig, DataLoader
 2. Add a medicine with a batch, then receive a second batch for it.
 3. Sell 30 Amoxicillin: the near-expiry batch AMX-01 is used first, then AMX-02 (FEFO).
 4. Try to sell Cough Syrup: blocked because the batch is expired.
-5. Show invoice, daily report, reorder list, audit log; log in as cashier to show restricted access.
+5. Show invoice, daily report, reorder list, and the store-scoped audit log.
 # HCl-Mini_Hackathon

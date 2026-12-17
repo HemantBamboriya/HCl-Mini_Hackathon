@@ -9,9 +9,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
+import com.lnct.pharmacy.repository.StoreRepository;
 
-/** Seeds demo users and sample stock on first start (only when the tables are empty). */
+/** Optional demo seed: one Admin account and sample stock for a disposable database. */
 @Component
+@Order(1)
 public class DataLoader implements CommandLineRunner {
 
     private final AdminRepository adminRepo;
@@ -19,22 +23,34 @@ public class DataLoader implements CommandLineRunner {
     private final BatchRepository batchRepo;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    private final StoreRepository storeRepo;
+    private final boolean demoSeed;
+    private final String demoStoreName;
+    private Store demoStore;
 
     @Autowired
     public DataLoader(AdminRepository adminRepo, MedicineRepository medicineRepo, BatchRepository batchRepo,
-                      PasswordEncoder encoder, AuditService audit) {
+                      PasswordEncoder encoder, AuditService audit, StoreRepository storeRepo,
+                      @Value("${app.demo-seed:false}") boolean demoSeed,
+                      @Value("${app.demo-store-name:}") String demoStoreName) {
         this.adminRepo = adminRepo;
         this.medicineRepo = medicineRepo;
         this.batchRepo = batchRepo;
         this.encoder = encoder;
         this.audit = audit;
+        this.storeRepo=storeRepo;
+        this.demoSeed=demoSeed;
+        this.demoStoreName=demoStoreName;
     }
 
     @Override
     public void run(String... args) {
+        if(!demoSeed)return;
+        if (demoStoreName == null || demoStoreName.isBlank())
+            throw new IllegalStateException("Set app.demo-store-name to use demo seed data.");
+        demoStore=storeRepo.findByShopName(demoStoreName).orElseGet(()->storeRepo.save(new Store(demoStoreName)));
         if (adminRepo.count() == 0) {
-            adminRepo.save(new Admin("admin", encoder.encode("admin123"), "ADMIN"));
-            adminRepo.save(new Admin("cashier", encoder.encode("cashier123"), "CASHIER"));
+            adminRepo.save(new Admin("admin", null, encoder.encode("admin123"), "ADMIN", demoStore));
         }
         if (medicineRepo.count() == 0) {
             LocalDate t = LocalDate.now();
@@ -47,7 +63,7 @@ public class DataLoader implements CommandLineRunner {
             med("Metformin 500", "Antidiabetic", "USV", "Metformin 500mg", "8901006", "4.00", 40, "MET-11", 300, t.plusDays(180));
             med("Ibuprofen 400", "Analgesic", "Abbott", "Ibuprofen 400mg", "8901007", "3.50", 30, "IBU-03", 8, t.plusDays(250));
             med("ORS Sachet", "Rehydration", "FDC", "Oral Rehydration Salts", "8901008", "12.00", 25, "ORS-77", 60, t.plusDays(25));
-            audit.log("SEED", "Sample medicines and users created");
+            audit.log("SEED", "Sample inventory created");
         }
     }
 
@@ -55,6 +71,7 @@ public class DataLoader implements CommandLineRunner {
                          int reorder, String batchNo, int qty, LocalDate expiry) {
         Medicine m = new Medicine();
         m.setName(name); m.setCategory(cat); m.setManufacturer(mfr); m.setComposition(comp);
+        m.setStore(demoStore);
         m.setBarcode(barcode); m.setPrice(new BigDecimal(price)); m.setReorderLevel(reorder);
         medicineRepo.save(m);
         batch(m, batchNo, qty, expiry);
@@ -64,6 +81,7 @@ public class DataLoader implements CommandLineRunner {
     private void batch(Medicine m, String no, int qty, LocalDate expiry) {
         Batch b = new Batch();
         b.setMedicine(m); b.setBatchNumber(no); b.setQuantity(qty); b.setExpiryDate(expiry);
+        b.setStore(demoStore);
         batchRepo.save(b);
     }
 }

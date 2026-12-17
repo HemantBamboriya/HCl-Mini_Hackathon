@@ -2,10 +2,10 @@ package com.lnct.pharmacy.config;
 
 import com.lnct.pharmacy.entity.Admin;
 import com.lnct.pharmacy.repository.AdminRepository;
+import com.lnct.pharmacy.security.PharmacyUserDetails;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -15,25 +15,36 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Form login for the web UI, HTTP Basic for Postman.
- * ADMIN: everything. CASHIER: can sell and view, cannot add/edit stock or read the audit log.
- * CSRF is disabled for /api/** (stateless API calls); the HTML login/logout forms keep CSRF protection.
+ * Session-based form login for the web UI and Postman.
+ * The only application role is ADMIN; every registered store owner has full access to that store.
+ * CSRF protection is enabled for both browser forms and API writes.
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(c -> c.ignoringRequestMatchers("/api/**"))
+        http.csrf(c -> {})
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/login", "/css/**", "/js/**").permitAll()
+                .requestMatchers("/login", "/register", "/api/auth/register", "/css/**", "/js/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/medicines/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/medicines/**").hasRole("ADMIN")
                 .requestMatchers("/api/audit-log", "/audit").hasRole("ADMIN")
                 .anyRequest().authenticated())
+            .exceptionHandling(e -> e.authenticationEntryPoint((request, response, exception) -> {
+                String path = request.getRequestURI().substring(request.getContextPath().length());
+                if (path.equals("/api") || path.startsWith("/api/")) response.sendError(401);
+                else response.sendRedirect(request.getContextPath() + "/login");
+            }))
             .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
-            .logout(l -> l.logoutSuccessUrl("/login?logout"))
-            .httpBasic(Customizer.withDefaults());
+            .logout(l -> l.logoutUrl("/logout")
+                    .invalidateHttpSession(true)
+                    .clearAuthentication(true)
+                    .deleteCookies("JSESSIONID")
+                    .logoutSuccessUrl("/login?logout")
+                    .permitAll())
+            .headers(h -> h.cacheControl(cache -> {}))
+            .httpBasic(basic -> basic.disable());
         return http.build();
     }
 
@@ -43,9 +54,11 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService(AdminRepository repo) {
         return username -> {
-            Admin a = repo.findByUsername(username)
+            Admin a = repo.findByEmailIgnoreCase(username).or(() -> repo.findByUsername(username))
                     .orElseThrow(() -> new UsernameNotFoundException("No user " + username));
-            return User.withUsername(a.getUsername()).password(a.getPassword()).roles(a.getRole()).build();
+            String loginName = a.getEmail() == null || a.getEmail().isBlank() ? a.getUsername() : a.getEmail();
+            return new PharmacyUserDetails(loginName, a.getPassword(),
+                    User.withUsername(a.getUsername()).password(a.getPassword()).roles(a.getRole()).build().getAuthorities());
         };
     }
 }

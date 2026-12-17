@@ -17,6 +17,7 @@ public class PageController {
     public PageController(SaleService saleService) { this.saleService = saleService; }
 
     @GetMapping("/login") public String login() { return "login"; }
+    @GetMapping("/register") public String register() { return "register"; }
     @GetMapping("/") public String dashboard() { return "dashboard"; }
     @GetMapping("/medicines") public String medicines() { return "medicines"; }
     @GetMapping("/sell") public String sell() { return "sell"; }

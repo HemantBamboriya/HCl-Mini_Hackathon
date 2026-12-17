@@ -17,6 +17,9 @@ public class Batch {
     private int quantity;
     @Column(name = "expiry_date", nullable = false)
     private LocalDate expiryDate;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -28,4 +31,6 @@ public class Batch {
     public void setQuantity(int quantity) { this.quantity = quantity; }
     public LocalDate getExpiryDate() { return expiryDate; }
     public void setExpiryDate(LocalDate expiryDate) { this.expiryDate = expiryDate; }
+    public Store getStore() { return store; }
+    public void setStore(Store store) { this.store = store; }
 }

@@ -8,4 +8,5 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface StockLogRepository extends JpaRepository<StockLog, Long> {
     List<StockLog> findTop100ByOrderByCreatedAtDesc();
+    List<StockLog> findTop100ByStoreIdOrderByCreatedAtDesc(Long storeId);
 }

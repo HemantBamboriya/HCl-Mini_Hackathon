@@ -21,6 +21,9 @@ public class Sale {
     private BigDecimal totalAmount = BigDecimal.ZERO;
     @Column(name = "sold_by")
     private String soldBy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SaleDetail> details = new ArrayList<>();
 
@@ -38,6 +41,8 @@ public class Sale {
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public String getSoldBy() { return soldBy; }
     public void setSoldBy(String soldBy) { this.soldBy = soldBy; }
+    public Store getStore() { return store; }
+    public void setStore(Store store) { this.store = store; }
     public List<SaleDetail> getDetails() { return details; }
     public void setDetails(List<SaleDetail> details) { this.details = details; }
 }

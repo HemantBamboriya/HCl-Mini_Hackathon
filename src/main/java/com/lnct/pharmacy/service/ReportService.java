@@ -7,6 +7,7 @@ import com.lnct.pharmacy.dto.SaleResponse;
 import com.lnct.pharmacy.entity.Batch;
 import com.lnct.pharmacy.entity.Sale;
 import com.lnct.pharmacy.repository.*;
+import com.lnct.pharmacy.security.StoreContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -23,21 +24,22 @@ public class ReportService {
     private final MedicineRepository medicineRepo;
     private final BatchRepository batchRepo;
     private final StockService stockService;
+    private final StoreContext storeContext;
 
     @Autowired
     public ReportService(SaleRepository saleRepo, SaleDetailRepository detailRepo, MedicineRepository medicineRepo,
-                         BatchRepository batchRepo, StockService stockService) {
+                         BatchRepository batchRepo, StockService stockService, StoreContext storeContext) {
         this.saleRepo = saleRepo;
         this.detailRepo = detailRepo;
         this.medicineRepo = medicineRepo;
         this.batchRepo = batchRepo;
         this.stockService = stockService;
+        this.storeContext = storeContext;
     }
 
     @Transactional(readOnly = true)
     public DailySalesReport dailySales(LocalDate date) {
-        List<SaleResponse> sales = saleRepo
-                .findBySaleTimeBetweenOrderBySaleTimeDesc(date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+        List<SaleResponse> sales = salesBetween(date.atStartOfDay(),date.plusDays(1).atStartOfDay())
                 .stream().map(SaleResponse::from).toList();
         BigDecimal revenue = sales.stream().map(SaleResponse::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         int items = 0;
@@ -57,7 +59,8 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<TopMedicine> topSelling(int days) {
         LocalDateTime from = LocalDate.now().minusDays(days - 1L).atStartOfDay();
-        return detailRepo.topSelling(from).stream()
+        Long storeId=storeContext.currentStoreIdOrNull();
+        return (storeId==null?detailRepo.topSelling(from):detailRepo.topSellingInStore(storeId,from)).stream()
                 .map(o -> new TopMedicine((String) o[0], ((Number) o[1]).longValue(), (BigDecimal) o[2]))
                 .limit(10).toList();
     }
@@ -65,12 +68,12 @@ public class ReportService {
     @Transactional(readOnly = true)
     public DashboardSummary dashboard() {
         LocalDate today = LocalDate.now();
-        List<SaleResponse> todays = saleRepo
-                .findBySaleTimeBetweenOrderBySaleTimeDesc(today.atStartOfDay(), today.plusDays(1).atStartOfDay())
+        List<SaleResponse> todays = salesBetween(today.atStartOfDay(),today.plusDays(1).atStartOfDay())
                 .stream().map(SaleResponse::from).toList();
         BigDecimal todayRevenue = todays.stream().map(SaleResponse::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<Batch> expired = batchRepo.findExpired(today);
+        Long storeId=storeContext.currentStoreIdOrNull();
+        List<Batch> expired = storeId==null?batchRepo.findExpired(today):batchRepo.findExpiredInStore(storeId,today);
         BigDecimal loss = expired.stream()
                 .map(b -> b.getMedicine().getPrice().multiply(BigDecimal.valueOf(b.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -78,12 +81,11 @@ public class ReportService {
         // 7-day revenue trend
         Map<LocalDate, BigDecimal> perDay = new TreeMap<>();
         for (int i = 6; i >= 0; i--) perDay.put(today.minusDays(i), BigDecimal.ZERO);
-        List<Sale> week = saleRepo.findBySaleTimeBetweenOrderBySaleTimeDesc(
-                today.minusDays(6).atStartOfDay(), today.plusDays(1).atStartOfDay());
+        List<Sale> week = salesBetween(today.minusDays(6).atStartOfDay(),today.plusDays(1).atStartOfDay());
         for (Sale s : week) perDay.merge(s.getSaleTime().toLocalDate(), s.getTotalAmount(), BigDecimal::add);
         List<TrendPoint> trend = perDay.entrySet().stream().map(e -> new TrendPoint(e.getKey(), e.getValue())).toList();
 
-        return new DashboardSummary(todayRevenue, todays.size(), medicineRepo.count(),
+        return new DashboardSummary(todayRevenue, todays.size(), storeId==null?medicineRepo.count():medicineRepo.countByStoreId(storeId),
                 stockService.lowStock().size(), stockService.expiring(30).size(), expired.size(), loss, trend);
     }
 
@@ -91,7 +93,9 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<ReorderSuggestion> reorderList() {
         Map<Long, Long> sold = new HashMap<>();
-        for (Object[] o : detailRepo.soldSince(LocalDate.now().minusDays(30).atStartOfDay()))
+        Long storeId=storeContext.currentStoreIdOrNull();
+        List<Object[]> soldRows=storeId==null?detailRepo.soldSince(LocalDate.now().minusDays(30).atStartOfDay()):detailRepo.soldSinceInStore(storeId,LocalDate.now().minusDays(30).atStartOfDay());
+        for (Object[] o : soldRows)
             sold.put((Long) o[0], ((Number) o[1]).longValue());
         List<ReorderSuggestion> out = new ArrayList<>();
         for (MedicineResponse m : stockService.lowStock()) {
@@ -102,4 +106,7 @@ public class ReportService {
         }
         return out;
     }
+
+    private List<Sale> salesBetween(LocalDateTime from,LocalDateTime to){Long storeId=storeContext.currentStoreIdOrNull();return storeId==null?
+            saleRepo.findBySaleTimeBetweenOrderBySaleTimeDesc(from,to):saleRepo.findByStoreIdAndSaleTimeBetweenOrderBySaleTimeDesc(storeId,from,to);}
 }

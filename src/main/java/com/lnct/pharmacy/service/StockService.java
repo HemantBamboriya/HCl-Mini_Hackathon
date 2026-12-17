@@ -3,10 +3,12 @@ package com.lnct.pharmacy.service;
 import com.lnct.pharmacy.dto.*;
 import com.lnct.pharmacy.entity.Batch;
 import com.lnct.pharmacy.entity.Medicine;
+import com.lnct.pharmacy.entity.Store;
 import com.lnct.pharmacy.exception.BusinessException;
 import com.lnct.pharmacy.exception.ResourceNotFoundException;
 import com.lnct.pharmacy.repository.BatchRepository;
 import com.lnct.pharmacy.repository.MedicineRepository;
+import com.lnct.pharmacy.security.StoreContext;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -21,17 +23,24 @@ public class StockService {
     private final MedicineRepository medicineRepo;
     private final BatchRepository batchRepo;
     private final AuditService audit;
+    private final StoreContext storeContext;
+
+    public StockService(MedicineRepository medicineRepo, BatchRepository batchRepo, AuditService audit) {
+        this(medicineRepo, batchRepo, audit, null);
+    }
 
     @Autowired
-    public StockService(MedicineRepository medicineRepo, BatchRepository batchRepo, AuditService audit) {
+    public StockService(MedicineRepository medicineRepo, BatchRepository batchRepo, AuditService audit, StoreContext storeContext) {
         this.medicineRepo = medicineRepo;
         this.batchRepo = batchRepo;
         this.audit = audit;
+        this.storeContext = storeContext;
     }
 
     @Transactional
     public MedicineResponse create(MedicineRequest r) {
         Medicine m = new Medicine();
+        m.setStore(storeContext == null ? null : storeContext.currentStoreOrNull());
         apply(m, r);
         medicineRepo.save(m);
         audit.log("MEDICINE_ADDED", m.getName() + " (id " + m.getId() + ")");
@@ -39,7 +48,7 @@ public class StockService {
             if (r.expiryDate() == null) throw new BusinessException("expiryDate is required when adding a batch");
             saveBatch(m, new BatchRequest(r.batchNumber(), r.quantity(), r.expiryDate()));
         }
-        return toResponse(m, batchRepo.findByMedicine(m.getId()));
+        return toResponse(m, batchesFor(m.getId()));
     }
 
     @Transactional
@@ -47,7 +56,7 @@ public class StockService {
         Medicine m = find(id);
         apply(m, r);
         audit.log("MEDICINE_UPDATED", m.getName() + " (id " + id + ")");
-        return toResponse(m, batchRepo.findByMedicine(id));
+        return toResponse(m, batchesFor(id));
     }
 
     @Transactional
@@ -60,6 +69,7 @@ public class StockService {
             throw new BusinessException("Batch " + r.batchNumber() + " already exists for " + m.getName());
         Batch b = new Batch();
         b.setMedicine(m);
+        b.setStore(m.getStore());
         b.setBatchNumber(r.batchNumber());
         b.setQuantity(r.quantity());
         b.setExpiryDate(r.expiryDate());
@@ -71,14 +81,19 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public MedicineResponse get(Long id) {
-        return toResponse(find(id), batchRepo.findByMedicine(id));
+        return toResponse(find(id), batchesFor(id));
     }
 
     @Transactional(readOnly = true)
     public List<MedicineResponse> list(String q, String category) {
-        Map<Long, List<Batch>> byMedicine = batchRepo.findAllWithMedicine().stream()
+        Long storeId = storeId();
+        List<Batch> stock = storeId == null ? batchRepo.findAllWithMedicine()
+                : batchRepo.findAllWithMedicineInStore(storeId);
+        Map<Long, List<Batch>> byMedicine = stock.stream()
                 .collect(Collectors.groupingBy(b -> b.getMedicine().getId()));
-        return medicineRepo.search(nz(q), nz(category)).stream()
+        List<Medicine> records = storeId == null ? medicineRepo.search(nz(q), nz(category))
+                : medicineRepo.searchInStore(storeId, nz(q), nz(category));
+        return records.stream()
                 .map(m -> toResponse(m, byMedicine.getOrDefault(m.getId(), List.of())))
                 .toList();
     }
@@ -91,18 +106,23 @@ public class StockService {
     @Transactional(readOnly = true)
     public List<BatchResponse> expiring(int days) {
         LocalDate today = LocalDate.now();
-        return batchRepo.findExpiringBetween(today, today.plusDays(days)).stream().map(BatchResponse::from).toList();
+        Long storeId=storeId();
+        List<Batch> rows=storeId==null?batchRepo.findExpiringBetween(today,today.plusDays(days)):
+                batchRepo.findExpiringBetweenInStore(storeId,today,today.plusDays(days));
+        return rows.stream().map(BatchResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public List<BatchResponse> expired() {
-        return batchRepo.findExpired(LocalDate.now()).stream().map(BatchResponse::from).toList();
+        Long storeId=storeId();
+        List<Batch> rows=storeId==null?batchRepo.findExpired(LocalDate.now()):batchRepo.findExpiredInStore(storeId,LocalDate.now());
+        return rows.stream().map(BatchResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public List<BatchResponse> batches(Long medicineId) {
         find(medicineId);
-        return batchRepo.findByMedicine(medicineId).stream().map(BatchResponse::from).toList();
+        return batchesFor(medicineId).stream().map(BatchResponse::from).toList();
     }
 
     /** Same composition, different brand, currently in stock. */
@@ -110,8 +130,11 @@ public class StockService {
     public List<MedicineResponse> substitutes(Long id) {
         Medicine m = find(id);
         if (m.getComposition() == null || m.getComposition().isBlank()) return List.of();
-        return medicineRepo.findByCompositionIgnoreCaseAndIdNot(m.getComposition(), id).stream()
-                .map(s -> toResponse(s, batchRepo.findByMedicine(s.getId())))
+        Long storeId=storeId();
+        List<Medicine> alternatives=storeId==null?medicineRepo.findByCompositionIgnoreCaseAndIdNot(m.getComposition(),id):
+                medicineRepo.findByCompositionIgnoreCaseAndIdNotAndStoreId(m.getComposition(),id,storeId);
+        return alternatives.stream()
+                .map(s -> toResponse(s, batchesFor(s.getId())))
                 .filter(s -> s.stock() > 0).toList();
     }
 
@@ -146,8 +169,13 @@ public class StockService {
     }
 
     private Medicine find(Long id) {
-        return medicineRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Medicine " + id + " not found"));
+        Long storeId=storeId();
+        return (storeId==null?medicineRepo.findById(id):medicineRepo.findByIdAndStoreId(id,storeId))
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine " + id + " not found"));
     }
+
+    private List<Batch> batchesFor(Long medicineId){Long storeId=storeId();return storeId==null?batchRepo.findByMedicine(medicineId):batchRepo.findByMedicineInStore(medicineId,storeId);}
+    private Long storeId(){return storeContext==null?null:storeContext.currentStoreIdOrNull();}
 
     private static String nz(String s) { return s == null ? "" : s.trim(); }
 }

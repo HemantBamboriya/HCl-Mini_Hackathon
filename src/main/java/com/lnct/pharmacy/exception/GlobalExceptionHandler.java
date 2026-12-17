@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler {
@@ -24,6 +26,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, Object>> business(BusinessException ex) {
         return body(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> dataConflict(DataIntegrityViolationException ex) {
+        String message = "A database constraint prevented this operation. Please review the submitted data and retry.";
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            String detail = cause.getMessage();
+            if (detail != null && (detail.toLowerCase().contains("bill_number")
+                    || detail.toLowerCase().contains("uk_sale_store_bill_number")
+                    || detail.toLowerCase().contains("bill-"))) {
+                message = "A bill with this number already exists for this medical store. Please retry the sale.";
+                break;
+            }
+        }
+        return body(HttpStatus.CONFLICT, message);
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> saleLockConflict(PessimisticLockingFailureException ex) {
+        return body(HttpStatus.CONFLICT,
+                "Another sale is being completed for this medical store. Please retry in a moment.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
