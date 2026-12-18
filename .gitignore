@@ -12,6 +12,7 @@
 # ==============================
 target/
 .mvn/wrapper/maven-wrapper.jar
+src/main/resources/application.properties
 
 # ==============================
 # IntelliJ IDEA
