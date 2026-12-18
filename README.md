@@ -1,4 +1,4 @@
-# PharmaTrack: Smart Inventory & Medicine Expiry Management System
+# MedSync: Smart Inventory & Medicine Expiry Management System
 
 LNCT x HCL Mini Hackathon (17-18 Dec 2026), Problem Statement 5.
 
